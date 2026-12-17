@@ -1,5 +1,5 @@
 const DEFAULT_FALLBACK_CHAT_ID = "217411824";
-const RAILWAY_HEALTH_URL = "https://bot-production-a5484be7.up.railway.app/health";
+const RAILWAY_HEALTH_URL = "https://swimsuit-residency-pretty.ngrok-free.dev/health";
 
 document.addEventListener("DOMContentLoaded", async () => {
   const stored = await chrome.storage.local.get(["fallbackChatId"]);
@@ -7,7 +7,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const healthEl = document.getElementById("health");
   try {
-    const resp = await fetch(RAILWAY_HEALTH_URL);
+    const resp = await fetch(RAILWAY_HEALTH_URL, { headers: { "ngrok-skip-browser-warning": "true" } });
     const data = await resp.json();
     if (resp.ok && data && data.ok) {
       const flowTxt = data.wfm_session_active ? "FLOW Aktif" : "FLOW butuh /otp";

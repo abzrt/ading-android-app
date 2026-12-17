@@ -14,7 +14,8 @@
   ],
   "host_permissions": [
     "https://ading.web.id/*",
-    "https://bot-production-a5484be7.up.railway.app/*"
+    "https://swimsuit-residency-pretty.ngrok-free.dev/*",
+    "http://127.0.0.1:8080/*"
   ],
   "background": {
     "service_worker": "background.js"

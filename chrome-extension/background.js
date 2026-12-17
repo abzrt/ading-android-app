@@ -1,4 +1,4 @@
-const RAILWAY_WFM_STANDALONE_URL = "https://bot-production-a5484be7.up.railway.app/api/wfm/dispatch";
+const RAILWAY_WFM_STANDALONE_URL = "https://swimsuit-residency-pretty.ngrok-free.dev/api/wfm/dispatch";
 const ADING_API_KEY = "ading-wfm-2026-telkom";
 const DEFAULT_FALLBACK_CHAT_ID = "217411824";
 
@@ -47,6 +47,7 @@ async function startDispatchFlow(payload, adingTabId) {
       headers: {
         "Content-Type": "application/json",
         "X-Ading-Key": ADING_API_KEY,
+        "ngrok-skip-browser-warning": "true",
       },
       body: JSON.stringify({
         wonum,
