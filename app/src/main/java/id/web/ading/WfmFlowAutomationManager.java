@@ -114,6 +114,39 @@ public class WfmFlowAutomationManager {
     private static final ExecutorService tgExecutor = Executors.newSingleThreadExecutor();
     private static long sActiveRunId = 0L;
 
+    static {
+        try {
+            System.setProperty("java.net.preferIPv4Stack", "true");
+            System.setProperty("java.net.preferIPv6Addresses", "false");
+        } catch (Throwable ignored) {}
+    }
+
+    /** Paksa koneksi HTTPS memakai IPv4 (mengatasi routing IPv6 rusak pada WiFi/seluler Android untuk domain ngrok). */
+    private static void applyIpv4SocketFactory(HttpURLConnection conn) {
+        if (!(conn instanceof javax.net.ssl.HttpsURLConnection)) return;
+        final javax.net.ssl.SSLSocketFactory base = javax.net.ssl.HttpsURLConnection.getDefaultSSLSocketFactory();
+        ((javax.net.ssl.HttpsURLConnection) conn).setSSLSocketFactory(new javax.net.ssl.SSLSocketFactory() {
+            private java.net.Socket connectIpv4(String host, int port) throws java.io.IOException {
+                java.net.InetAddress[] addrs = java.net.InetAddress.getAllByName(host);
+                java.net.InetAddress target = null;
+                for (java.net.InetAddress a : addrs) {
+                    if (a instanceof java.net.Inet4Address) { target = a; break; }
+                }
+                if (target == null && addrs.length > 0) target = addrs[0];
+                java.net.Socket raw = new java.net.Socket();
+                raw.connect(new java.net.InetSocketAddress(target, port), 15000);
+                return base.createSocket(raw, host, port, true);
+            }
+            @Override public String[] getDefaultCipherSuites() { return base.getDefaultCipherSuites(); }
+            @Override public String[] getSupportedCipherSuites() { return base.getSupportedCipherSuites(); }
+            @Override public java.net.Socket createSocket(java.net.Socket s, String host, int port, boolean autoClose) throws java.io.IOException { return base.createSocket(s, host, port, autoClose); }
+            @Override public java.net.Socket createSocket(String host, int port) throws java.io.IOException { return connectIpv4(host, port); }
+            @Override public java.net.Socket createSocket(String host, int port, java.net.InetAddress l, int lp) throws java.io.IOException { return connectIpv4(host, port); }
+            @Override public java.net.Socket createSocket(java.net.InetAddress host, int port) throws java.io.IOException { return base.createSocket(host, port); }
+            @Override public java.net.Socket createSocket(java.net.InetAddress a, int p, java.net.InetAddress l, int lp) throws java.io.IOException { return base.createSocket(a, p, l, lp); }
+        });
+    }
+
     public static SharedPreferences getPrefs(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         if ("Narindo@2026".equals(prefs.getString(KEY_FLOW_PASS, ""))) {
@@ -560,6 +593,7 @@ public class WfmFlowAutomationManager {
 
                 URL url = new URL(RAILWAY_WFM_STANDALONE_URL);
                 conn = (HttpURLConnection) url.openConnection();
+                applyIpv4SocketFactory(conn);
                 conn.setRequestMethod("POST");
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(210000);
@@ -2104,6 +2138,7 @@ public class WfmFlowAutomationManager {
 
             URL url = new URL(RAILWAY_BRIDGE_URL);
             conn = (HttpURLConnection) url.openConnection();
+            applyIpv4SocketFactory(conn);
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(12000);
             conn.setReadTimeout(25000);
