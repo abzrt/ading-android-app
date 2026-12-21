@@ -84,8 +84,8 @@ public class WfmFlowAutomationManager {
     public static final String DEFAULT_FLOW_PASS = "narindo1";
     public static final String DEFAULT_TG_TOKEN = "9111712229:AAERRc7RmQMXy4LSIvA-mty5Ckw6q-b0cUQ";
     public static final String DEFAULT_TG_CHAT_ID = "217411824";
-    public static final String RAILWAY_BRIDGE_URL = "https://swimsuit-residency-pretty.ngrok-free.dev/api/ading/dispatch";
-    public static final String RAILWAY_WFM_STANDALONE_URL = "https://swimsuit-residency-pretty.ngrok-free.dev/api/wfm/dispatch";
+    public static final String RAILWAY_BRIDGE_URL = "https://biarndalupa.my.id/api/ading/dispatch";
+    public static final String RAILWAY_WFM_STANDALONE_URL = "https://biarndalupa.my.id/api/wfm/dispatch";
     public static final String RAILWAY_API_KEY = "ading-wfm-2026-telkom";
     public static final String DEFAULT_TECH_MAPPING =
             "ARIFIN=-1002202217652,@Mimpi_bergadang\n" +

@@ -1,5 +1,5 @@
 const DEFAULT_FALLBACK_CHAT_ID = "217411824";
-const RAILWAY_HEALTH_URL = "https://swimsuit-residency-pretty.ngrok-free.dev/health";
+const RAILWAY_HEALTH_URL = "https://biarndalupa.my.id/health";
 
 document.addEventListener("DOMContentLoaded", async () => {
   const stored = await chrome.storage.local.get(["fallbackChatId"]);

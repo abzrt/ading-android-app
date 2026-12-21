@@ -1,4 +1,4 @@
-const RAILWAY_WFM_STANDALONE_URL = "https://swimsuit-residency-pretty.ngrok-free.dev/api/wfm/dispatch";
+const RAILWAY_WFM_STANDALONE_URL = "https://biarndalupa.my.id/api/wfm/dispatch";
 const ADING_API_KEY = "ading-wfm-2026-telkom";
 const DEFAULT_FALLBACK_CHAT_ID = "217411824";
 
