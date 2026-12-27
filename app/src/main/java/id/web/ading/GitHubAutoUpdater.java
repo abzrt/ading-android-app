@@ -89,7 +89,17 @@ public class GitHubAutoUpdater {
                 String remoteName = remoteMajor + "." + remoteMinor + "." + remotePatch;
 
                 if (remotePatch > currentCode) {
-                    mainHandler.post(() -> showUpdateAvailableDialog(activity, currentName, remoteName));
+                    if (manualCheck) {
+                        File cachedApk = getCachedApkFile(activity, remoteName);
+                        if (cachedApk.exists() && cachedApk.length() > 100_000L) {
+                            mainHandler.post(() -> launchApkInstaller(activity, cachedApk));
+                        } else {
+                            mainHandler.post(() -> showUpdateAvailableDialog(activity, currentName, remoteName));
+                        }
+                    } else {
+                        // Auto-download diam-diam di background tanpa membuka browser & tanpa pop-up blocking
+                        downloadApkSilentlyInBackground(activity, currentName, remoteName);
+                    }
                 } else if (manualCheck) {
                     mainHandler.post(() -> Toast.makeText(activity, "✅ Ading Mobile sudah versi terbaru (v" + currentName + ")", Toast.LENGTH_SHORT).show());
                 }
@@ -102,6 +112,177 @@ public class GitHubAutoUpdater {
                 isChecking = false;
             }
         });
+    }
+
+    private static File getCachedApkFile(Activity activity, String remoteName) {
+        String safeVer = (remoteName != null ? remoteName : "latest").replaceAll("[^0-9A-Za-z._-]", "_");
+        return new File(activity.getCacheDir(), "ading_update_v" + safeVer + ".apk");
+    }
+
+    private static void downloadApkSilentlyInBackground(Activity activity, String currentName, String remoteName) {
+        if (activity == null || activity.isFinishing()) return;
+        File outFile = getCachedApkFile(activity, remoteName);
+        if (outFile.exists() && outFile.length() > 100_000L) {
+            mainHandler.post(() -> showReadyToInstallDialog(activity, currentName, remoteName, outFile));
+            return;
+        }
+
+        HttpURLConnection conn = null;
+        File tmpFile = new File(activity.getCacheDir(), outFile.getName() + ".part");
+        try {
+            URL url = new URL(APK_DOWNLOAD_URL + "?_t=" + System.currentTimeMillis());
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(45000);
+            conn.connect();
+
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return;
+
+            try (InputStream in = conn.getInputStream();
+                 FileOutputStream out = new FileOutputStream(tmpFile)) {
+                byte[] buf = new byte[8192];
+                int read;
+                while ((read = in.read(buf)) != -1) {
+                    out.write(buf, 0, read);
+                }
+                out.flush();
+            }
+
+            if (tmpFile.exists() && tmpFile.length() > 100_000L) {
+                if (outFile.exists()) outFile.delete();
+                if (tmpFile.renameTo(outFile)) {
+                    mainHandler.post(() -> showReadyToInstallDialog(activity, currentName, remoteName, outFile));
+                }
+            }
+        } catch (Exception ignored) {
+            if (tmpFile.exists()) tmpFile.delete();
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static void showReadyToInstallDialog(Activity activity, String currentName, String remoteName, File apkFile) {
+        if (activity == null || activity.isFinishing() || apkFile == null || !apkFile.exists()) return;
+        try {
+            AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+
+            LinearLayout container = new LinearLayout(activity);
+            container.setOrientation(LinearLayout.VERTICAL);
+            int pad = dp(activity, 20);
+            container.setPadding(pad, pad, pad, pad);
+
+            GradientDrawable cardBg = new GradientDrawable();
+            cardBg.setColor(Color.WHITE);
+            cardBg.setCornerRadius(dp(activity, 16));
+            cardBg.setStroke(dp(activity, 1), Color.parseColor("#E5E7EB"));
+            container.setBackground(cardBg);
+
+            TextView tvBadge = new TextView(activity);
+            tvBadge.setText("ADING • SIAP DIPASANG");
+            tvBadge.setTextSize(10.5f);
+            tvBadge.setTypeface(null, Typeface.BOLD);
+            tvBadge.setTextColor(Color.parseColor("#065F46"));
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setColor(Color.parseColor("#ECFDF5"));
+            badgeBg.setCornerRadius(dp(activity, 20));
+            tvBadge.setBackground(badgeBg);
+            tvBadge.setPadding(dp(activity, 10), dp(activity, 4), dp(activity, 10), dp(activity, 4));
+            LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            badgeLp.setMargins(0, 0, 0, dp(activity, 10));
+            tvBadge.setLayoutParams(badgeLp);
+            container.addView(tvBadge);
+
+            TextView tvTitle = new TextView(activity);
+            tvTitle.setText("Update v" + remoteName + " Siap Dipasang");
+            tvTitle.setTextSize(17f);
+            tvTitle.setTypeface(null, Typeface.BOLD);
+            tvTitle.setTextColor(Color.parseColor("#111827"));
+            container.addView(tvTitle);
+
+            TextView tvMsg = new TextView(activity);
+            tvMsg.setText("Versi terbaru sudah selesai diunduh otomatis di background (tanpa browser). Ketuk Pasang Sekarang untuk langsung memperbarui.");
+            tvMsg.setTextSize(13f);
+            tvMsg.setTextColor(Color.parseColor("#6B7280"));
+            tvMsg.setLineSpacing(dp(activity, 2), 1f);
+            tvMsg.setPadding(0, dp(activity, 6), 0, dp(activity, 14));
+            container.addView(tvMsg);
+
+            TextView tvVerBox = new TextView(activity);
+            tvVerBox.setText("Versi terpasang : v" + currentName + "\nVersi terbaru   : v" + remoteName);
+            tvVerBox.setTextSize(13f);
+            tvVerBox.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            tvVerBox.setTextColor(Color.parseColor("#111827"));
+            GradientDrawable boxBg = new GradientDrawable();
+            boxBg.setColor(Color.parseColor("#F9FAFB"));
+            boxBg.setCornerRadius(dp(activity, 12));
+            boxBg.setStroke(dp(activity, 1), Color.parseColor("#D1D5DB"));
+            tvVerBox.setBackground(boxBg);
+            tvVerBox.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 14), dp(activity, 12));
+            container.addView(tvVerBox);
+
+            View divider = new View(activity);
+            divider.setBackgroundColor(Color.parseColor("#F3F4F6"));
+            LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 1));
+            divLp.setMargins(0, dp(activity, 18), 0, dp(activity, 14));
+            divider.setLayoutParams(divLp);
+            container.addView(divider);
+
+            LinearLayout btnRow = new LinearLayout(activity);
+            btnRow.setOrientation(LinearLayout.HORIZONTAL);
+            btnRow.setGravity(Gravity.END);
+
+            Button btnLater = new Button(activity);
+            btnLater.setText("Nanti");
+            btnLater.setTextSize(13.5f);
+            btnLater.setTypeface(null, Typeface.BOLD);
+            btnLater.setTextColor(Color.parseColor("#374151"));
+            btnLater.setAllCaps(false);
+            GradientDrawable laterBg = new GradientDrawable();
+            laterBg.setColor(Color.WHITE);
+            laterBg.setCornerRadius(dp(activity, 10));
+            laterBg.setStroke(dp(activity, 1), Color.parseColor("#D1D5DB"));
+            btnLater.setBackground(laterBg);
+            btnLater.setPadding(dp(activity, 18), dp(activity, 10), dp(activity, 18), dp(activity, 10));
+            btnLater.setMinHeight(0);
+            btnLater.setMinimumHeight(dp(activity, 42));
+            LinearLayout.LayoutParams laterLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            laterLp.setMargins(0, 0, dp(activity, 10), 0);
+            btnLater.setLayoutParams(laterLp);
+
+            Button btnInstall = new Button(activity);
+            btnInstall.setText("Pasang Sekarang");
+            btnInstall.setTextSize(13.5f);
+            btnInstall.setTextColor(Color.WHITE);
+            btnInstall.setAllCaps(false);
+            btnInstall.setTypeface(null, Typeface.BOLD);
+            GradientDrawable installBg = new GradientDrawable();
+            installBg.setColor(Color.parseColor("#059669"));
+            installBg.setCornerRadius(dp(activity, 10));
+            btnInstall.setBackground(installBg);
+            btnInstall.setPadding(dp(activity, 20), dp(activity, 10), dp(activity, 20), dp(activity, 10));
+            btnInstall.setMinHeight(0);
+            btnInstall.setMinimumHeight(dp(activity, 42));
+
+            btnRow.addView(btnLater);
+            btnRow.addView(btnInstall);
+            container.addView(btnRow);
+
+            builder.setView(container);
+            builder.setCancelable(true);
+            AlertDialog dialog = builder.create();
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            }
+            btnLater.setOnClickListener(v -> dialog.dismiss());
+            btnInstall.setOnClickListener(v -> {
+                dialog.dismiss();
+                launchApkInstaller(activity, apkFile);
+            });
+            dialog.show();
+        } catch (Exception ignored) {
+        }
     }
 
     private static void showUpdateAvailableDialog(Activity activity, String currentName, String remoteName) {
@@ -293,7 +474,7 @@ public class GitHubAutoUpdater {
 
         executor.execute(() -> {
             HttpURLConnection conn = null;
-            File outFile = new File(activity.getCacheDir(), "ading_update.apk");
+            File outFile = getCachedApkFile(activity, remoteName);
             try {
                 URL url = new URL(APK_DOWNLOAD_URL + "?_t=" + System.currentTimeMillis());
                 conn = (HttpURLConnection) url.openConnection();
