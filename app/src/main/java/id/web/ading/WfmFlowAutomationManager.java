@@ -421,7 +421,7 @@ public class WfmFlowAutomationManager {
                 "        resp.clone().json().then(function(arr){" +
                 "          if(Array.isArray(arr) && arr.length > 0) window.__adingTeamsCache = window.__adingTeamsCache.concat(arr);" +
                 "        }).catch(function(){});" +
-                "      } else if(url.indexOf('/api/provisioning/') !== -1){" +
+                "      } else if(url.indexOf('/api/provisioning/') !== -1 && url.indexOf('/api/provisioning/dispatch-bulk') === -1 && url.indexOf('/api/provisioning/redispatch') === -1){" +
                 "        resp.clone().json().then(function(json){" +
                 "          var rows = Array.isArray(json) ? json : (json && Array.isArray(json.data) ? json.data : []);" +
                 "          rows.forEach(function(row){" +

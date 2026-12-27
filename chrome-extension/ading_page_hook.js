@@ -61,7 +61,11 @@
                 window.__adingTeamsCache = window.__adingTeamsCache.concat(arr);
               }
             }).catch(() => {});
-          } else if (url.includes("/api/provisioning/")) {
+          } else if (
+            url.includes("/api/provisioning/") &&
+            !url.includes("/api/provisioning/dispatch-bulk") &&
+            !url.includes("/api/provisioning/redispatch")
+          ) {
             resp.clone().json().then((json) => {
               const rows = Array.isArray(json) ? json : (json && Array.isArray(json.data) ? json.data : []);
               rows.forEach((row) => {
