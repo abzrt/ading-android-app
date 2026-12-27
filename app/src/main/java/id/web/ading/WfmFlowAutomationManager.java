@@ -421,13 +421,13 @@ public class WfmFlowAutomationManager {
                 "        resp.clone().json().then(function(arr){" +
                 "          if(Array.isArray(arr) && arr.length > 0) window.__adingTeamsCache = window.__adingTeamsCache.concat(arr);" +
                 "        }).catch(function(){});" +
-                "      } else if(url.indexOf('/api/provisioning/undispatch') !== -1 || url.indexOf('/api/provisioning/search-order') !== -1){" +
+                "      } else if(url.indexOf('/api/provisioning/') !== -1){" +
                 "        resp.clone().json().then(function(json){" +
-                "          if(json && Array.isArray(json.data)){" +
-                "            json.data.forEach(function(row){" +
-                "              if(row && row.NO_SC) window.__adingOrdersBySc[row.NO_SC] = row;" +
-                "            });" +
-                "          }" +
+                "          var rows = Array.isArray(json) ? json : (json && Array.isArray(json.data) ? json.data : []);" +
+                "          rows.forEach(function(row){" +
+                "            var scVal = row && (row.NO_SC || row.no_sc);" +
+                "            if(scVal) window.__adingOrdersBySc[String(scVal)] = row;" +
+                "          });" +
                 "        }).catch(function(){});" +
                 "      } else if(method === 'POST' && (url.indexOf('/api/provisioning/dispatch-bulk') !== -1 || url.indexOf('/api/provisioning/redispatch') !== -1)){" +
                 "        if(resp.ok && reqBody){" +
@@ -475,6 +475,19 @@ public class WfmFlowAutomationManager {
                 "            }" +
                 "            if(salinBtn){ salinBtn.click(); }" +
                 "          } catch(se){}" +
+                "          function buildSalinFallback(ord, sc, wo){" +
+                "            if(!ord || typeof ord !== 'object') return '';" +
+                "            function g(keys, def){ for(var k=0;k<keys.length;k++){ var v=ord[keys[k]]; if(v!==undefined && v!==null && String(v).trim()!=='') return String(v).trim(); } return def || '-'; }" +
+                "            var desc = g(['DESCRIPTION','description'], '-');" +
+                "            var jenis = g(['JENIS_TRANSAKSI','jenis_transaksi','TYPE_ORDER'], '-');" +
+                "            var pkt = g(['PAKET','paket','PRODUCT_NAME'], '-');" +
+                "            var isOrb = /orbit/i.test(desc) || /orbit/i.test(jenis) || /orbit/i.test(pkt) || /^AOB/i.test(sc || '');" +
+                "            if(isOrb){ if(jenis==='-') jenis='ORBIT'; if(pkt==='-') pkt='ORBIT'; }" +
+                "            var odpV = g(['ODP','odp','NAMA_ODP'], isOrb ? 'KOSONG' : '-');" +
+                "            var kordV = g(['KORDINAT','KOORDINAT','koordinat','kordinat'], '-');" +
+                "            if(kordV==='-' && pkt==='-' && jenis==='-' && desc==='-') return '';" +
+                "            return ['NO SC: '+(sc||g(['NO_SC','no_sc'])),'WONUM: '+(wo||g(['WONUM','wonum'])),'CREATED DATE: '+g(['CREATED_DATE','created_date']),'BOOKING DATE: '+g(['BOOKING_DATE','booking_date']),'DURASI: '+g(['DURASI','durasi']),'STATUS ORDER: '+g(['STATUS_ORDER','status_order']),'STATUS UTONLINE: '+g(['STATUS_UTONLINE','status_utonline']),'STO: '+g(['STO','sto']),'JENIS TRANSAKSI: '+jenis,'PAKET: '+pkt,'ONT: '+g(['ONT','ont']),'DESCRIPTION: '+desc,'NO INTERNET: '+g(['NO_INTERNET','no_internet','SERVICE_NUMBER']),'CUSTOMER NAME: '+g(['CUSTOMER_NAME','customer_name','NAMA_PELANGGAN']),'CONTACT NUMBER: '+g(['CONTACT_NUMBER','contact_number','NO_HP']),'ALAMAT: '+g(['ALAMAT','alamat','SERVICE_ADDRESS']),'ODP: '+odpV,'KORDINAT: '+kordV].join('\\n');" +
+                "          }" +
                 "          var payload = {" +
                 "            no_sc: noSc," +
                 "            wonum: resolvedWonum," +
@@ -483,15 +496,15 @@ public class WfmFlowAutomationManager {
                 "            nama_tim: namaTim," +
                 "            leader_nik: cleanNik," +
                 "            leader_name: cleanLeader," +
-                "            paket: cachedOrder.PAKET || ''," +
-                "            odp: cachedOrder.ODP || ''," +
-                "            koordinat: cachedOrder.KORDINAT || ''," +
-                "            booking_date: cachedOrder.BOOKING_DATE || (tgl ? tgl + ' 08:00:00' : '')," +
+                "            paket: cachedOrder.PAKET || cachedOrder.paket || ''," +
+                "            odp: cachedOrder.ODP || cachedOrder.odp || ''," +
+                "            koordinat: cachedOrder.KORDINAT || cachedOrder.KOORDINAT || cachedOrder.koordinat || ''," +
+                "            booking_date: cachedOrder.BOOKING_DATE || cachedOrder.booking_date || (tgl ? tgl + ' 08:00:00' : '')," +
                 "            assigned_by: assignedBy," +
                 "            copied_text: ''" +
                 "          };" +
                 "          setTimeout(function(){" +
-                "            payload.copied_text = window.__adingLastCopiedText || '';" +
+                "            payload.copied_text = window.__adingLastCopiedText || buildSalinFallback(cachedOrder, noSc, resolvedWonum);" +
                 "            if(noSc && window.AdingAndroid && window.AdingAndroid.onDispatchOrderTriggered){" +
                 "              window.AdingAndroid.onDispatchOrderTriggered(JSON.stringify(payload));" +
                 "            }" +
